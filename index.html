@@ -74,7 +74,7 @@ h1 span{display:inline-block;font-size:1.22em;color:#fff3a6;text-shadow:0 4px 0 
  <h1>Princess Livy's <span>Sparkle Parade</span></h1>
  <button id="play" class="play">Play</button>
  <div class="mini"><button data-go="dance">Dance party</button><button data-go="gym">Gymnastics</button><button data-go="ice">Ice skating</button><button data-go="toys">Toy time</button><button data-go="bugs">Draw bugs</button><button data-go="maze">Draw a maze</button><button data-go="dress">Dress up</button></div>
- <div class="row2"><button id="snd" class="snd" aria-pressed="true">Sound on</button><p class="tip">Tap to jump, tap again to flip. Swipe forward to run fast. The round button spins, or slows you down on the ice.</p></div>
+ <div class="row2"><button id="snd" class="snd" aria-pressed="true">Sound on</button><p class="tip">Tap to jump, tap again to flip. Swipe forward to run fast. On the ice, swipe down to duck under the tall grown-ups or swipe up to spin around them. The round button spins, or slows you down on the ice.</p></div>
 </div></div>
 
 <button id="home" class="home" aria-label="Back to start" hidden><svg width="34" height="34" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11.5 12 4l9 7.5" fill="none" stroke="#d6337a" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/><path d="M6 10.5V20h4.5v-5h3v5H18v-9.5" fill="#ff9cc8" stroke="#d6337a" stroke-width="2.2" stroke-linejoin="round"/></svg></button>
@@ -707,17 +707,21 @@ function drawPodium(x){[[-90,40,'#d9dde8','2'],[0,62,'#ffcf4d','1'],[90,28,'#e8a
 
 /* ---------- level: ice skating ----------
    Livy speeds up a little all the time. Hold the screen or the Slow button to slow down.
-   Kids wobble and fall, walkers with skate helpers glide along, big grown-ups windmill and crash down,
+   Kids wobble and fall, walkers with skate helpers glide along, tall clumsy grown-ups wobble with their legs wide:
+   swipe down to duck and skate between their legs, or swipe up to spin around them,
    and wet patches spin her out. Going too fast for too long brings the rink patrol: a warning the first time. */
 const Ic=Object.assign({},Run,{
- start(){this.base(210,9000);this.spd=210;this.dashes=0;this.red=0;this.toldFast=false;this.slowBtn=false;this.pat={st:'off',x:0,warned:false,t:0};
+ start(){this.base(210,9000);this.spd=210;this.dashes=0;this.red=0;this.toldFast=false;this.slowBtn=false;this.toldTall=false;this.pat={st:'off',x:0,warned:false,t:0};this.li.crouch=0;this.li.around=0;this.li.aroundCd=0;
   const o=this.obs,K=['#7ec8ff','#ffb347','#b98cff','#7fe3a5','#ff8a8a'];let ci=0;
   const add=(k,x)=>{const c=K[ci++%5];if(k==='kid')o.push({k,x,w:36,h:86,vx:70,st:'go',t:0,c});else if(k==='walk')o.push({k,x,w:90,h:78,vx:55,c});
-   else if(k==='adult')o.push({k,x,w:44,h:150,vx:60,st:'go',t:0,c});else o.push({k:'wet',x,w:130,h:6})};
+   else if(k==='adult')o.push({k,x,w:70,h:250,vx:40,st:'go',t:0,c});else o.push({k:'wet',x,w:130,h:6})};
   [['kid',1200],['wet',1800],['walk',2400],['adult',3200],['kid',3950],['wet',4500],['walk',5100],['wet',5600],['adult',6200],['kid',6900],['wet',7400],['adult',8000],['walk',8500]].forEach(([k,x])=>add(k,x));
   [800,2100,3600,4800,5850,7150,8250].forEach((x,i)=>this.row(x,4,60,i%2?140:48));[2750,4250,6550,7750].forEach(x=>this.baba(x,120));
   Music.start(SONGS.ice);banner('Ice skating!');say("Let's skate! Tap to hop. Hold to slow down.",true)},
  btnDown(){this.slowBtn=true},btnUp(){this.slowBtn=false},
+ /* swipe down: duck low and skate between a grown-up's legs. Swipe up: twirl around behind them */
+ duck(){const li=this.li;if(this.done||li.air||li.around>0)return;if(!(li.crouch>0))sfx.twirl();li.crouch=1.8;this.ducked=true},
+ spinAround(){const li=this.li;if(this.done||li.around>0||li.aroundCd>0)return;li.crouch=0;li.around=1;li.aroundCd=1.4;li.spin=.7;this.spun=true;sfx.twirl();burst(li.x,li.y-60,12,SPARK,{max:200,up:0,g:0,life:.6})},
  onDash(){this.spd=Math.min(470,this.spd+200);this.dashes=(this.dashes||0)+1;if(this.dashes===1)say('Whoa, fast! Too fast brings the rink patrol!',true)},
  update(dt){const li=this.li,P=this.pat;
   const slow=this.slowBtn||(this.held&&T-this.holdT>.18);
@@ -729,11 +733,16 @@ const Ic=Object.assign({},Run,{
     if(!P.warned){P.warned=true;floatText(li.x,li.y-140,'Slow down!','#fff');say('Slow down please! The ice is slippy.',true)}else this.hit('Too fast!')}}
   else if(P.st==='pace'){P.x=li.x-70;P.t-=dt;if(P.t<=0)P.st='leave'}
   else if(P.st==='leave'){P.x+=(this.spd+260)*dt;if(P.x>this.cam+VW+200)P.st='off'}
+  for(const k of['crouch','around','aroundCd'])li[k]=Math.max(0,li[k]-dt);
+  if(li.crouch>0&&this.obs.some(q=>q.k==='adult'&&q.st==='wob'&&Math.abs(li.x-q.x)<q.w/2+40))li.crouch=Math.max(li.crouch,.25);
   for(const o of this.obs){if(o.k==='wet'){if(!o.hitDone&&!li.air&&Math.abs(li.x-o.x)<60&&!this.done){o.hitDone=true;li.spin=.7;if(this.hit('Slippy!'))this.spd=180;sfx.twirl()}continue}
    if(o.st!=='down')o.x+=o.vx*dt;
    if(o.k==='kid'){if(o.st==='go'&&o.x-li.x<300){o.st='wob';o.t=0}if(o.st==='wob'){o.t+=dt;if(o.t>.7){o.st='down';o.w=80;o.h=26;sfx.thud();floatText(o.x,GY-90,'Whoops!','#fff')}}}
-   if(o.k==='adult'){if(o.st==='go'&&o.x-li.x<420){o.st='wind';o.t=0;say('Uh oh! Watch out!')}if(o.st==='wind'){o.t+=dt;if(o.t>.9){o.st='down';o.w=140;o.h=36;sfx.thud();this.shake=.35}}}
-   if(!o.hitDone&&this.touch(o)&&this.hit(o.k==='walk'?'Oops!':'Bump!'))o.hitDone=true}
+   if(o.k==='adult'){if(o.st==='go'&&o.x-li.x<520){o.st='wob';o.t=0;if(!this.toldTall){this.toldTall=true;say('A tall grown-up! Duck under, or spin around!',true)}else say(pick(['Duck under!','Spin around!','Uh oh, wobbly!']))}
+    if(o.st==='wob')o.t+=dt;
+    if(o.st==='wob'&&!o.hitDone&&!o.passed&&li.x>o.x+o.w/2+16){o.passed=true;addStars(2);const u=li.around>0?'Around!':'Under!';floatText(li.x,li.y-130,u+' +2','#fff6b0');burst(o.x,GY-120,10,SPARK,{max:180});if(Math.random()<.6)say(u==='Under!'?pick(['Under the legs!','Wheee, under!']):pick(['Twirl around!','Around we go!']))}}
+   const safe=li.around>0||(o.k==='adult'&&o.st==='wob'&&li.crouch>0);
+   if(!o.hitDone&&!safe&&this.touch(o)&&this.hit(o.k==='walk'?'Oops!':'Bump!')){o.hitDone=true;if(o.k==='adult'&&o.st!=='down'){o.st='down';o.w=150;o.h=36;sfx.thud();this.shake=.35;floatText(o.x,GY-120,'Whoops!','#fff')}}}
   this.grabItems();
   if(!this.done&&li.x>=this.L){li.x=this.L;P.st=P.st==='off'?'off':'leave';this.end('You can skate!','Hooray! You can skate, Livy!')}
   this.tick(dt)},
@@ -741,16 +750,38 @@ const Ic=Object.assign({},Run,{
   ctx.save();ctx.translate(-cam,0);
   for(const o of this.obs)if(o.k==='wet'&&this.vis(o.x))drawWet(o.x);
   if(this.vis(this.L))finishArch(this.L,'You can skate!');
-  for(const o of this.obs)if(o.k!=='wet'&&this.vis(o.x))drawSkater(o);
+  const ar=li.around>0;if(ar)this.drawIceLivy();
+  for(const o of this.obs)if(o.k!=='wet'&&this.vis(o.x))(o.k==='adult'&&o.st!=='down'?drawTall(o):drawSkater(o));
   this.drawItems();
   if(P.st!=='off')drawSkater({k:'patrol',x:P.x,st:'go',c:'#ff8a00'});
-  this.shadow();const ph=Math.sin(li.walk*.5);
-  this.showLi({skates:true,arms:this.done,pose:li.air||this.done||li.spin>0?null:{lean:.14,la:.9,ra:.6,le:.3,re:.4,crouch:.25,lf:[-5+ph*9,ph>0?ph*7:0],rf:[5-ph*9,ph<0?-ph*7:0]}});
+  if(!ar)this.drawIceLivy();
   drawParts(true);ctx.restore();ctx.restore();this.hudRun();
   const x=172,y=76,w=232,p=(this.spd-170)/300;rr(x,y,w,22,11);ctx.fillStyle='rgba(255,255,255,.85)';ctx.fill();
   rr(x+4,y+4,(w-8)*p,14,7);ctx.fillStyle=this.spd>400?'#ff4f6b':this.spd>330?'#ffb347':'#6fd29a';ctx.fill();
-  ctx.fillStyle='rgba(0,0,0,.25)';ctx.fillRect(x+4+(w-8)*.77,y+2,3,18);txt(this.spd>400?'Too fast!':'Speed',x+w+60,y+11,18,this.spd>400?'#ff4f6b':'#c2185b')}
+  ctx.fillStyle='rgba(0,0,0,.25)';ctx.fillRect(x+4+(w-8)*.77,y+2,3,18);txt(this.spd>400?'Too fast!':'Speed',x+w+60,y+11,18,this.spd>400?'#ff4f6b':'#c2185b');
+  tallHint(this)},
+ drawIceLivy(){const li=this.li,ph=Math.sin(li.walk*.5);ctx.save();
+  if(li.around>0){const p=1-li.around;ctx.translate(li.x,GY);ctx.translate(0,-Math.sin(p*PI)*60);ctx.scale(.8,.8);ctx.translate(-li.x,-GY)}
+  else if(li.crouch>0&&!li.air){const k=Math.min(1,li.crouch*6,(1.8-li.crouch)*8+.001);ctx.translate(li.x,GY);ctx.scale(1+.12*k,1-.4*k);ctx.translate(-li.x,-GY)}
+  if(li.around<=0)this.shadow();
+  const duck=li.crouch>0&&!li.air&&li.around<=0;
+  this.showLi({skates:true,arms:this.done,pose:li.air||this.done||li.spin>0?null:duck?{lean:.45,la:2.4,ra:2.2,le:.4,re:.4,crouch:1,lf:[-8,0],rf:[8,0],head:.15}:{lean:.14,la:.9,ra:.6,le:.3,re:.4,crouch:.25,lf:[-5+ph*9,ph>0?ph*7:0],rf:[5-ph*9,ph<0?-ph*7:0]}});
+  ctx.restore()}
 });
+/* a tall, clumsy grown-up on skates: long legs wide apart (room to skate through), arms windmilling */
+function drawTall(o){const wob=o.st==='wob';ctx.save();ctx.translate(o.x,GY);if(wob)ctx.rotate(Math.sin(T*7+o.x)*.07);ctx.lineCap='round';
+ ctx.strokeStyle='#3d4a7a';ctx.lineWidth=15;line(-18,-128,-44,-10);line(18,-128,44,-10);
+ for(const s of[-1,1]){rr(s*44-14,-14,28,12,4);ctx.fillStyle='#ffffff';ctx.fill();ctx.strokeStyle='#aab6c8';ctx.lineWidth=3;line(s*44-16,1,s*44+16,1)}
+ rr(-30,-215,60,95,18);ctx.fillStyle=o.c;ctx.fill();ctx.fillStyle='rgba(255,255,255,.35)';ctx.fillRect(-30,-150,60,8);
+ ctx.strokeStyle='#f1cfa8';ctx.lineWidth=10;const a=wob?T*9:0;for(const s of[-1,1]){const an=wob?PI*.5+Math.sin(a+(s>0?PI/2:0))*1.5:1.25;line(s*26,-205,s*26+Math.sin(an)*s*52,-205+Math.cos(an)*52)}
+ circ(0,-240,25,'#f1cfa8');ctx.fillStyle=o.c;ctx.beginPath();ctx.arc(0,-246,26,PI,0);ctx.fill();circ(0,-276,8,'#ffffff');
+ circ(-8,-240,3,'#2a1b14');circ(8,-240,3,'#2a1b14');ctx.strokeStyle='#2a1b14';ctx.lineWidth=2.5;ctx.beginPath();if(wob)ctx.arc(0,-228,6,0,TAU);else ctx.arc(0,-232,8,.2,PI-.2);ctx.stroke();
+ if(wob)txt('!',0,-305,30,'#ff4f6b','#ffffff');ctx.restore()}
+/* while a tall grown-up is close, show how to get past */
+function tallHint(o){if(o.done)return;const li=o.li,near=o.obs.find(q=>q.k==='adult'&&q.st==='wob'&&!q.passed&&!q.hitDone&&q.x>li.x);if(!near||near.x-li.x>520)return;
+ const x=VW/2,y=118+Math.sin(T*5)*4,bob=(T*60)%24;rr(x-215,y-28,430,56,28);ctx.fillStyle='rgba(255,255,255,.92)';ctx.fill();
+ ctx.fillStyle='#ff5fa2';ctx.fillRect(x-185,y-18,10,18+bob*.5);ctx.beginPath();ctx.moveTo(x-180,y+16+bob*.5);ctx.lineTo(x-193,y+bob*.5);ctx.lineTo(x-167,y+bob*.5);ctx.closePath();ctx.fill();txt('duck under',x-95,y,23,'#c2185b');
+ txt('or',x+10,y,20,'#9a6ab8');ctx.fillStyle='#b98cff';ctx.fillRect(x+40,y-bob*.5,10,18);ctx.beginPath();ctx.moveTo(x+45,y-16-bob*.5);ctx.lineTo(x+32,y-bob*.5);ctx.lineTo(x+58,y-bob*.5);ctx.closePath();ctx.fill();txt('spin around',x+135,y,23,'#7a4ab8')}
 function iceBg(cam){const g=ctx.createLinearGradient(0,0,0,GY);g.addColorStop(0,'#3b3f8f');g.addColorStop(1,'#6b5fb8');ctx.fillStyle=g;ctx.fillRect(0,0,VW,GY);
  for(let i=0;i<6;i++){const x=((i*260-cam*.05)%(VW+260)+VW+260)%(VW+260)-130;glow(x,30,90,'rgba(255,255,220,.35)');circ(x,30,10,'#fffbe0')}
  const f=.3,span=40;for(let r=0;r<5;r++)for(let i=-1;i<VW/span+2;i++){const wx=i+Math.floor(cam*f/span),x=wx*span-cam*f+(r%2)*20,y=GY-250+r*30;circ(x,y,9,['#ff9ed2','#7ec8ff','#ffd35e','#b98cff','#7fe3a5','#ffffff'][(((wx*7+r*3)%6)+6)%6]);circ(x,y-11,6,'#f1cfa8')}
@@ -983,13 +1014,17 @@ const lp=e=>({x:e.clientX/SC,y:e.clientY/SC});
 cv.addEventListener('pointerdown',e=>{e.preventDefault();initAudio();if(fadeDir)return;const s=scenes[scene],p=lp(e);sw={x:p.x,y:p.y,t:T};if(s.down)s.down(p.x,p.y);try{cv.setPointerCapture(e.pointerId)}catch(_){}});
 let sw=null;
 cv.addEventListener('pointermove',e=>{const s=scenes[scene],p=lp(e);if(s.move)s.move(p.x,p.y);
- if(sw&&!sw.done&&RUNNERS.includes(scene)){const dx=p.x-sw.x,dy=p.y-sw.y;if(dx>45&&Math.abs(dy)*1.3<dx&&T-sw.t<.5){sw.done=true;s.unhop();s.dash()}}});
-for(const n of['pointerup','pointercancel'])cv.addEventListener(n,()=>{const s=scenes[scene];if(s.up)s.up()});
+ if(sw&&!sw.done&&RUNNERS.includes(scene)){const dx=p.x-sw.x,dy=p.y-sw.y;if(dx>45&&Math.abs(dy)*1.3<dx&&T-sw.t<.5){sw.done=true;s.unhop();s.dash()}
+  else if(s.duck&&dy>45&&Math.abs(dx)*1.3<dy&&T-sw.t<.5){sw.done=true;s.unhop();s.duck()}
+  else if(s.spinAround&&dy<-45&&Math.abs(dx)*1.3<-dy&&T-sw.t<.5){sw.done=true;s.unhop();s.spinAround()}}});
+for(const n of['pointerup','pointercancel'])cv.addEventListener(n,()=>{sw=null;const s=scenes[scene];if(s.up)s.up()});
 document.addEventListener('contextmenu',e=>e.preventDefault());
 document.addEventListener('keydown',e=>{if(e.repeat)return;const s=scenes[scene];
  if(RUNNERS.includes(scene)&&(e.code==='Space'||e.code==='ArrowUp')){e.preventDefault();s.down(0,0)}
  if(BTN[scene]&&(e.code==='KeyS'||e.code==='ArrowDown')){e.preventDefault();s.btnDown()}
  if(RUNNERS.includes(scene)&&(e.code==='ArrowRight'||e.code==='KeyD')){e.preventDefault();s.dash()}
+ if(s.duck&&e.code==='KeyC'){e.preventDefault();s.duck()}
+ if(s.spinAround&&e.code==='KeyX'){e.preventDefault();s.spinAround()}
  if(scene==='title'&&e.code==='Space')Ti.down(VW*.7,GY-80)});
 document.addEventListener('keyup',e=>{const s=scenes[scene];if(RUNNERS.includes(scene)&&(e.code==='Space'||e.code==='ArrowUp'))s.up();if(BTN[scene]&&(e.code==='KeyS'||e.code==='ArrowDown')&&s.btnUp)s.btnUp()});
 const spinBtn=$('#spin');spinBtn.addEventListener('pointerdown',e=>{e.preventDefault();initAudio();const s=scenes[scene];if(s.btnDown)s.btnDown()});
